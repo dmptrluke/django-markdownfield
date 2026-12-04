@@ -4,7 +4,7 @@ import pytest
 
 from markdownfield.models import RenderedMarkdownField
 
-from .models import SampleStandalonePost
+from .models import SamplePost, SampleStandalonePost
 
 pytestmark = pytest.mark.django_db
 
@@ -43,6 +43,26 @@ class TestMarkdownFieldPreSave:
         post.save()
         post.refresh_from_db()
         assert '<h1>New heading</h1>' in post.body_rendered
+
+    # a partial save writes the Markdown and rendered HTML in the same update
+    def test_rendered_field_updates_on_partial_save(self, post, django_assert_num_queries):
+        post.body = '**updated**'
+        fields = ['body']
+        with django_assert_num_queries(1):
+            post.save(update_fields=fields)
+        post.refresh_from_db()
+        assert fields == ['body']
+        assert post.body == '**updated**'
+        assert '<strong>updated</strong>' in post.body_rendered
+
+    # saving a deferred instance updates its rendered HTML without loading the old value
+    def test_rendered_field_updates_on_deferred_save(self, post, django_assert_num_queries):
+        loaded = SamplePost.objects.only('body').get(pk=post.pk)
+        loaded.body = '**updated**'
+        with django_assert_num_queries(1):
+            loaded.save()
+        post.refresh_from_db()
+        assert '<strong>updated</strong>' in post.body_rendered
 
     # blank markdown clears the rendered field
     def test_empty_markdown_clears_rendered(self, post):

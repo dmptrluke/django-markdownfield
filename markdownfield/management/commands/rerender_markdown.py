@@ -1,5 +1,7 @@
+from itertools import islice
+
 from django.apps import apps
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 
 from ...models import MarkdownField
@@ -13,7 +15,7 @@ class Command(BaseCommand):
         parser.add_argument(
             '--dry-run',
             action='store_true',
-            help='Report what would change without writing to the database.',
+            help='Count the rows to re-render without writing to the database.',
         )
 
     def handle(self, *args, **options):
@@ -30,22 +32,13 @@ class Command(BaseCommand):
                 if dry_run:
                     continue
 
-                batch = []
-                for obj in model.objects.all().iterator(chunk_size=500):
-                    source = getattr(obj, field.attname)
-                    rendered = render_markdown(source, field.validator)
-                    setattr(obj, field.rendered_field, rendered)
-                    batch.append(obj)
+                rows = model.objects.all().iterator(chunk_size=500)
+                while batch := list(islice(rows, 500)):
+                    for obj in batch:
+                        source = getattr(obj, field.attname)
+                        setattr(obj, field.rendered_field, render_markdown(source, field.validator))
 
-                    if len(batch) >= 500:
-                        try:
-                            model.objects.bulk_update(batch, [field.rendered_field], batch_size=500)
-                        except DatabaseError as e:
-                            self.stderr.write(f'Error updating {model.__name__}: {e}')
-                        batch = []
-
-                if batch:
                     try:
                         model.objects.bulk_update(batch, [field.rendered_field], batch_size=500)
-                    except DatabaseError as e:
-                        self.stderr.write(f'Error updating {model.__name__}: {e}')
+                    except DatabaseError as exc:
+                        raise CommandError(f'Error updating {model._meta.label}.{field.rendered_field}: {exc}') from exc

@@ -74,7 +74,7 @@ TOOLBAR_FULL = [
 
 @dataclass
 class Validator:
-    """Define allowed tags, attributes, and toolbar for a markdown field."""
+    """Define the HTML policy and editor toolbar for a Markdown field."""
 
     allowed_tags: set[str]
     allowed_attrs: dict[str, set[str]]

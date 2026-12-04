@@ -9,7 +9,7 @@ register = template.Library()
 
 @register.filter(name='render_markdown')
 def render_markdown_filter(value, validator_name='standard'):
-    """Render markdown text to sanitized HTML using a named validator."""
+    """Render Markdown with a named validator and mark the result safe for templates."""
     validator = VALIDATORS.get(validator_name)
     if validator is None:
         raise ValueError(f'Unknown markdown validator: {validator_name!r}')

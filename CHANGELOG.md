@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+## 0.22.0 (2026-12-04)
+
+**Security update.** Upgrade to 0.22.0 for fixes to HTML sanitization and blocked links. If you store rendered HTML, run `python manage.py rerender_markdown` after upgrading. Existing renders keep their old HTML until you regenerate them.
+
+### Changed
+
+- Matched internal links by scheme, hostname and port. Scheme-relative links can match either HTTP or HTTPS.
+- **Breaking:** Moved `process_links` to `markdownfield.links`. Update imports from `markdownfield.util`. Not sure why you'd be calling this, but hey!
+
+### Fixed
+
+- Kept stored HTML in sync when saving only the Markdown field.
+- Added a Django check for rendered fields declared before their Markdown fields.
+- Made `rerender_markdown` exit with an error if a batch could not be written.
+
+### Security
+
+- Replaced regex-based link editing with HTML parsing via `html5lib`.
+- Sanitiser now runs a second time when link processing changes the HTML.
+- Used `ada-url` to resolve link destinations the way browsers do, then blocked configured hostnames and their subdomains.
+- Raised the minimum nh3 version to 0.3.8 for upstream sanitizer fixes.
+- Removed EasyMDE's built-in preview fallback. Preview and side-by-side mode now require a configured renderer.
+- Disabled Django server preview for validators that skip HTML sanitization.
+
 ## 0.21.1
 
 ### Changed

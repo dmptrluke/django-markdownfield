@@ -14,6 +14,7 @@ class MarkdownFieldConfig(AppConfig):
 
 
 def check_rendered_fields(app_configs, **kwargs):
+    """Report missing rendered fields and declarations that can persist stale HTML."""
     from django.apps import apps
 
     from .models import MarkdownField
@@ -21,22 +22,35 @@ def check_rendered_fields(app_configs, **kwargs):
     errors = []
     models = apps.get_models() if app_configs is None else [m for ac in app_configs for m in ac.get_models()]
     for model in models:
-        for field in model._meta.get_fields():
-            if isinstance(field, MarkdownField) and field.rendered_field:
-                try:
-                    model._meta.get_field(field.rendered_field)
-                except FieldDoesNotExist:
-                    errors.append(
-                        checks.Warning(
-                            f'{model.__name__}.{field.name} references rendered_field '
-                            f'{field.rendered_field!r} which does not exist on the model.',
-                            id='markdownfield.W001',
-                        )
+        positions = {field: index for index, field in enumerate(model._meta.concrete_fields)}
+        for field, position in positions.items():
+            if not isinstance(field, MarkdownField) or not field.rendered_field:
+                continue
+            try:
+                rendered = model._meta.get_field(field.rendered_field)
+            except FieldDoesNotExist:
+                errors.append(
+                    checks.Warning(
+                        f'{model.__name__}.{field.name} references rendered_field '
+                        f'{field.rendered_field!r} which does not exist on the model.',
+                        id='markdownfield.W001',
                     )
+                )
+                continue
+            if rendered in positions and positions[rendered] < position:
+                errors.append(
+                    checks.Error(
+                        f'{model.__name__}.{rendered.name} precedes its Markdown field {field.name!r}.',
+                        hint=f'Move {rendered.name!r} below {field.name!r} in the model definition.',
+                        obj=field,
+                        id='markdownfield.E001',
+                    )
+                )
     return errors
 
 
 def check_preview_urls(app_configs, **kwargs):
+    """Report when the built-in admin preview URL cannot be resolved."""
     try:
         from django.urls import reverse
 

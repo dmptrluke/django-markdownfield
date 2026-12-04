@@ -58,6 +58,8 @@ class MDEAdminWidget(MDEWidget):
 
     def get_context(self, *args):
         context = super().get_context(*args)
+        if not VALIDATORS[self.validator_name].sanitize:
+            return context
 
         preview_url = self._preview_url
         if preview_url is None:

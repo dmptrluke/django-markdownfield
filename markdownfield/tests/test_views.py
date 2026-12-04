@@ -1,5 +1,7 @@
 import pytest
 
+from markdownfield.validators import VALIDATOR_NULL, VALIDATORS
+
 pytestmark = pytest.mark.django_db
 
 URL = '/markdownfield/preview/'
@@ -41,7 +43,15 @@ class TestPreviewEndpoint:
         assert response.status_code == 400
         assert 'error' in response.json()
 
-    # input exceeding 102400 bytes returns 400
+    # staff preview refuses HTML from any validator that skips sanitization
+    @pytest.mark.parametrize('name', ['null', 'trusted_preview_test'])
+    def test_unsanitized_validator_rejected(self, staff_client, monkeypatch, name):
+        monkeypatch.setitem(VALIDATORS, 'trusted_preview_test', VALIDATOR_NULL)
+        response = staff_client.post(URL, {'text': 'Preview text', 'validator': name})
+        assert response.status_code == 400
+        assert response.json() == {'error': 'Preview requires a sanitizing validator'}
+
+    # input exceeding 102400 characters returns 400
     def test_oversized_input_rejected(self, staff_client):
         response = staff_client.post(URL, {'text': 'x' * 102401})
         assert response.status_code == 400

@@ -3,7 +3,7 @@ from django.forms import Textarea
 
 from markdownfield.forms import MarkdownFormField
 from markdownfield.models import MarkdownField
-from markdownfield.validators import VALIDATOR_BASIC
+from markdownfield.validators import VALIDATOR_BASIC, VALIDATOR_NULL
 from markdownfield.widgets import MDEAdminWidget, MDEWidget
 
 
@@ -69,6 +69,14 @@ class TestAdminWidget:
         ctx = w.get_context('body', '', {'id': 'id_body'})
         assert 'preview' in ctx['config']
         assert ctx['config']['preview']['url'] == '/markdownfield/preview/'
+
+    # trusted HTML fields keep their editor but receive no server preview configuration
+    def test_admin_widget_omits_preview_for_unsanitized_validator(self):
+        field = MarkdownField(validator=VALIDATOR_NULL)
+        form_field = field.formfield(widget=AdminTextareaWidget)
+        assert isinstance(form_field.widget, MDEAdminWidget)
+        config = form_field.widget.get_context('body', '', {'id': 'id_body'})['config']
+        assert 'preview' not in config
 
     # both widgets use the same template
     def test_both_widgets_use_same_template(self):
